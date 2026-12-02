@@ -1747,96 +1747,82 @@
       ctx.arc(x, cy - 3 * sf, 22.5 * sf, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, charge));
       ctx.stroke();
 
-      // Recharging Animation during Purple Dome: Luminous Underground Root Network -> Trunk -> Canopy
+      // Recharging Animation during Purple Dome: Celestial Sky-to-Canopy Light Beams
       if (charging && sp >= 1) {
-        const rootGlow = 0.65 + 0.35 * Math.sin(t * 4.5 + id * 3);
+        const crownY = cy - 16 * sf;
+        const skyTopY = Math.max(4, crownY - 62 * sf);
+        const beamPulse = 0.72 + 0.28 * Math.sin(t * 4.2 + id * 3);
 
-        // 1. Subterranean glowing root veins drawing magic from the earth
+        // 1. Soft heavenly light cone descending from the purple sky onto the canopy
         ctx.save();
-        const rootPaths = [
-          [[-3, 0], [-16, 12], [-34, 24], [-48, 30]],
-          [[-2, 0], [-10, 16], [-20, 32], [-26, 44]],
-          [[0, 0], [-2, 18], [3, 35], [-1, 48]],
-          [[2, 0], [11, 16], [22, 31], [28, 43]],
-          [[3, 0], [17, 12], [35, 23], [49, 29]]
-        ];
+        const coneGrad = ctx.createLinearGradient(0, skyTopY, 0, crownY + 14 * sf);
+        coneGrad.addColorStop(0, 'rgba(245, 208, 254, 0)');
+        coneGrad.addColorStop(0.45, `rgba(216, 180, 254, ${0.22 * beamPulse})`);
+        coneGrad.addColorStop(1, `rgba(254, 240, 138, ${0.32 * beamPulse})`);
+        ctx.fillStyle = coneGrad;
+        ctx.beginPath();
+        ctx.moveTo(x - 36 * sf, skyTopY);
+        ctx.lineTo(x + 36 * sf, skyTopY);
+        ctx.lineTo(x + 16 * sf, crownY + 10 * sf);
+        ctx.lineTo(x - 16 * sf, crownY + 10 * sf);
+        ctx.closePath();
+        ctx.fill();
 
-        rootPaths.forEach((pts, rIdx) => {
-          const p0 = { x: x + pts[0][0] * sf, y: base + pts[0][1] * sf };
-          const p1 = { x: x + pts[1][0] * sf, y: base + pts[1][1] * sf };
-          const p2 = { x: x + pts[2][0] * sf, y: base + pts[2][1] * sf };
-          const p3 = { x: x + pts[3][0] * sf, y: base + pts[3][1] * sf };
+        // 2. Converging celestial filaments streaming down from the sky into the crown
+        const rays = [-28, -14, 0, 14, 28];
+        rays.forEach((rxOff, rIdx) => {
+          const sx = x + rxOff * sf;
+          const sy = skyTopY + Math.abs(rxOff) * 0.25 * sf;
+          const ex = x + (rxOff * 0.35) * sf;
+          const ey = crownY + 4 * sf;
 
-          // Outer violet soil aura along the root
-          ctx.strokeStyle = `rgba(168, 85, 247, ${0.35 * rootGlow})`;
-          ctx.lineWidth = 4.2 * sf;
+          const rayGrad = ctx.createLinearGradient(sx, sy, ex, ey);
+          rayGrad.addColorStop(0, 'rgba(192, 132, 252, 0)');
+          rayGrad.addColorStop(0.55, rIdx % 2 === 0 ? 'rgba(245, 208, 254, 0.55)' : 'rgba(110, 231, 183, 0.5)');
+          rayGrad.addColorStop(1, 'rgba(254, 249, 195, 0.85)');
+
+          ctx.strokeStyle = rayGrad;
+          ctx.lineWidth = (rIdx === 2 ? 2.4 : 1.5) * sf;
           ctx.lineCap = 'round';
           ctx.beginPath();
-          ctx.moveTo(p0.x, p0.y);
-          ctx.bezierCurveTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
+          ctx.moveTo(sx, sy);
+          ctx.quadraticCurveTo((sx + ex) * 0.5 + Math.sin(t * 3 + rIdx) * 4 * sf, (sy + ey) * 0.5, ex, ey);
           ctx.stroke();
 
-          // Inner emerald-lavender luminescent root vein
-          ctx.strokeStyle = rIdx % 2 === 0 ? 'rgba(110, 231, 183, 0.85)' : 'rgba(245, 208, 254, 0.9)';
-          ctx.lineWidth = 1.6 * sf;
-          ctx.stroke();
-
-          // Traveling sap-light pulse climbing from root tip (p3) up to trunk base (p0)
-          const u = (t * 0.9 + rIdx * 0.19 + id) % 1;
+          // Descending starlight droplets falling down each ray into the canopy
+          const u = (t * 1.15 + rIdx * 0.21 + id) % 1;
           const inv = 1 - u;
-          const rx = inv * inv * inv * p3.x + 3 * inv * inv * u * p2.x + 3 * inv * u * u * p1.x + u * u * u * p0.x;
-          const ry = inv * inv * inv * p3.y + 3 * inv * inv * u * p2.y + 3 * inv * u * u * p1.y + u * u * u * p0.y;
-          ctx.fillStyle = '#ffffff';
+          const ctrlX = (sx + ex) * 0.5 + Math.sin(t * 3 + rIdx) * 4 * sf;
+          const ctrlY = (sy + ey) * 0.5;
+          const px = inv * inv * sx + 2 * inv * u * ctrlX + u * u * ex;
+          const py = inv * inv * sy + 2 * inv * u * ctrlY + u * u * ey;
+
+          ctx.fillStyle = rIdx % 2 === 0 ? '#ffffff' : '#fde047';
           ctx.beginPath();
-          ctx.arc(rx, ry, 2.2 * sf, 0, Math.PI * 2);
+          ctx.arc(px, py, 2.2 * sf, 0, Math.PI * 2);
           ctx.fill();
         });
 
-        // Glowing root-crown pool where roots meet the trunk
-        const crownGrad = ctx.createRadialGradient(x, base + 2 * sf, 1, x, base + 2 * sf, 18 * sf);
-        crownGrad.addColorStop(0, 'rgba(254, 249, 195, 0.85)');
-        crownGrad.addColorStop(0.5, 'rgba(110, 231, 183, 0.45)');
-        crownGrad.addColorStop(1, 'rgba(168, 85, 247, 0)');
-        ctx.fillStyle = crownGrad;
+        // 3. Radiant crown absorption halo at the top of the canopy
+        const crownGlow = ctx.createRadialGradient(x, crownY, 1, x, crownY, 19 * sf);
+        crownGlow.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+        crownGlow.addColorStop(0.5, 'rgba(245, 208, 254, 0.45)');
+        crownGlow.addColorStop(1, 'rgba(168, 85, 247, 0)');
+        ctx.fillStyle = crownGlow;
         ctx.beginPath();
-        ctx.ellipse(x, base + 2 * sf, 18 * sf, 7 * sf, 0, 0, Math.PI * 2);
+        ctx.arc(x, crownY, 19 * sf, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
 
-        // 2. Energy stream rising vertically through the trunk into the canopy
-        const trunkStream = ctx.createLinearGradient(0, base, 0, cy - 16 * sf);
-        trunkStream.addColorStop(0, 'rgba(110, 231, 183, 0.85)');
-        trunkStream.addColorStop(0.55, 'rgba(216, 180, 254, 0.75)');
-        trunkStream.addColorStop(1, 'rgba(254, 240, 138, 0.2)');
-        ctx.strokeStyle = trunkStream;
-        ctx.lineWidth = 2.6 * sf;
-        ctx.beginPath();
-        ctx.moveTo(x, base);
-        ctx.lineTo(x, cy - 10 * sf);
-        ctx.stroke();
-
-        // Rising energy motes climbing up the trunk and blooming in the leaves
-        for (let k = 0; k < 6; k++) {
-          const prog = (t * 1.15 + k * 0.166 + id) % 1;
-          const spread = prog > 0.55 ? (prog - 0.55) * 38 * sf : 2.5 * sf;
-          const fx = x + Math.sin(prog * 9 + k * 2.1) * spread;
-          const fy = base - prog * (base - (cy - 18 * sf));
-          ctx.globalAlpha = alpha * Math.sin(prog * Math.PI) * 0.95;
-          ctx.fillStyle = k % 2 === 0 ? '#6ee7b7' : '#f5d0fe';
-          ctx.beginPath();
-          ctx.arc(fx, fy, 2.1 * sf, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // 3. Canopy volumetric fill meter
+        // 4. Canopy volumetric fill meter (fills top-down from the sky)
         const fillH = 34 * sf * powerFrac;
         ctx.save();
         ctx.beginPath();
         ctx.arc(x, cy - 3 * sf, 20 * sf, 0, Math.PI * 2);
         ctx.clip();
-        const fillGrad = ctx.createLinearGradient(0, cy + 16 * sf, 0, cy - 20 * sf);
-        fillGrad.addColorStop(0, 'rgba(110, 231, 183, 0.48)');
-        fillGrad.addColorStop(1, 'rgba(192, 132, 252, 0.52)');
+        const fillGrad = ctx.createLinearGradient(0, cy - 20 * sf, 0, cy + 16 * sf);
+        fillGrad.addColorStop(0, 'rgba(245, 208, 254, 0.55)');
+        fillGrad.addColorStop(1, 'rgba(110, 231, 183, 0.45)');
         ctx.fillStyle = fillGrad;
         ctx.fillRect(x - 22 * sf, cy + 16 * sf - fillH, 44 * sf, fillH);
         ctx.restore();
@@ -1844,8 +1830,8 @@
         ctx.globalAlpha = alpha;
         ctx.font = '900 9px Nunito, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#a7f3d0';
-        ctx.fillText(magicPower >= 99.5 ? '🌱 100% ROOTED' : `🌱 ${Math.round(magicPower)}%`, x, cy - 33 * sf);
+        ctx.fillStyle = '#f5d0fe';
+        ctx.fillText(magicPower >= 99.5 ? '✨ 100% CHARGED' : `✨ ${Math.round(magicPower)}%`, x, cy - 33 * sf);
       } else if (powerFrac <= 0 && sp >= 1) {
         ctx.globalAlpha = alpha;
         ctx.font = '800 8px Nunito, sans-serif';
