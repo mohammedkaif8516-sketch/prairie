@@ -2270,9 +2270,10 @@
       const entrances = state.entrances;
 
       // 1. Grass Growth
+      const grassMult = sanctuaryProtecting() ? 8 : 1;
       for (let c = 0; c < COLS; c++) {
         if (!entrances.some(e => e.col === c)) {
-          state.grass[c].height = Math.min(1, state.grass[c].height + dt * 0.014);
+          state.grass[c].height = Math.min(1, state.grass[c].height + dt * 0.014 * grassMult);
         } else {
           state.grass[c].height = 0.08;
         }
@@ -2382,10 +2383,12 @@
       }
 
       state.hungerTimer += dt;
-      if (state.hungerTimer >= 8) {
+      if (state.hungerTimer >= 18) {
         state.hungerTimer = 0;
-        const consumption = Math.ceil(state.dogs.length * 0.5);
-        state.food = Math.max(0, state.food - consumption);
+        if (!sanctuaryProtecting()) {
+          const consumption = Math.max(1, Math.floor(state.dogs.length * 0.25));
+          state.food = Math.max(0, state.food - consumption);
+        }
       }
 
       const maxPop = getMaxCoterieCapacity();
@@ -2411,7 +2414,7 @@
         state.breedTimer += dt * (0.6 + rooms.nursery * 1.1);
         if (state.breedTimer >= 16) {
           state.breedTimer = 0;
-          state.food -= 10;
+          state.food -= 5;
           spawnPrairieDog('forager');
           state.stats.births += 1;
           gain(8, 0);
@@ -2482,13 +2485,14 @@
           dog.y += (-0.1 - dog.y) * Math.min(1, dt * 3);
           const dx = dog.targetX - dog.x;
           if (Math.abs(dx) < 0.15) {
-            dog.biteTimer -= dt * speedMult;
+            const sanctFoodBoost = sanctuaryProtecting() ? 3 : 1;
+            dog.biteTimer -= dt * speedMult * sanctFoodBoost;
             if (dog.biteTimer <= 0) {
               dog.biteTimer = 2.6;
               const col = Math.max(0, Math.min(COLS - 1, Math.floor(dog.x)));
               if (state.grass[col].height > 0.25) {
                 state.grass[col].height = Math.max(0.15, state.grass[col].height - 0.25);
-                state.food += levelMult();
+                state.food += levelMult() * sanctFoodBoost;
               }
               dog.targetX = 1 + Math.random() * (COLS - 2);
             }
@@ -2582,8 +2586,8 @@
           d.life = Math.min(100, d.life + dt * 6);
         }
       });
-      if (hungryCount > 0) {
-        state.food = Math.max(0, state.food - dt * 0.12 * hungryCount);
+      if (hungryCount > 0 && !sanctuaryProtecting()) {
+        state.food = Math.max(0, state.food - dt * 0.03 * hungryCount);
         state.shelterWarnCd = (state.shelterWarnCd || 0) - dt;
         if (state.shelterWarnCd <= 0) {
           state.shelterWarnCd = 20;
@@ -2680,7 +2684,8 @@
             }
           }
         }
-        state.food += Math.floor(linkedCount * 0.35);
+        const townFoodMult = sanctuaryProtecting() ? 3 : 1;
+        state.food += Math.floor(linkedCount * 0.35 * townFoodMult);
         updateTownPopulation();
       }
 
@@ -2866,7 +2871,7 @@
         <ul><li><b>Fix it with Bernoulli airflow:</b> keep two <b>open</b> exits whose mounds differ by 2+ levels (for example one Lv.1 low mound and one Lv.3 crater).</li>
         <li>Plugged vents block airflow. Unplug them as soon as the rain ends.</li><li>Low O₂ also slows pups and stops births.</li></ul>`],
       ['🪺 Pups and nurseries', `<p>Pups are born <b>only if you own at least one Nursery</b>. You also need room under your population cap, 14+ food, fresh air and decent hygiene.</p>
-        <ul><li>Build nurseries at 2m+ deep. More nurseries mean faster births and a higher cap: <b>each nursery houses 9 more pups</b> (the burrow holds 8 with none).</li><li>Each birth costs 10🌾, and the whole colony eats every few seconds.</li></ul>`],
+        <ul><li>Build nurseries at 2m+ deep. More nurseries mean faster births and a higher cap: <b>each nursery houses 9 more pups</b> (the burrow holds 8 with none).</li><li>Each birth costs 4🌾, and the colony eats a small portion every 18 seconds (paused completely during the purple Magic Sanctuary).</li></ul>`],
       ['👷 Diggers and 👂 Listening', `<ul><li><b>Your sentinel</b> fires coloured arrows at the predator you correctly alarm: <b style="color:#fbbf24">gold</b> for hawks, <b style="color:#fb923c">orange</b> for coyotes and <b style="color:#38bdf8">blue</b> for humans.</li>
         <li><b>Diggers (J):</b> turns a forager into an automatic tunnel digger who brings you dirt. You can have <b>at most 2</b>: press once for 1, again for 2, and a third time sends them all back to foraging (0). At least one pup always keeps foraging.</li>
         <li><b>Listening Room:</b> build in rows 2–3 near an exit. It does two things: (1) it shows a 👂 warning the moment a predator appears, and (2) after you press the matching alarm, pups hide for only 3.2 seconds instead of 5.5, so they get back to foraging sooner. It does <b>not</b> hide pups automatically and does nothing if it is flooded.</li>
@@ -2878,6 +2883,7 @@
         <li>Every 3 minutes the tree also powers the <b>🔮 Magic Sanctuary</b> (see the next page).</li></ul>`],
       ['🔮 Magic Sanctuary (purple sky)', `<p>Every <b>3 minutes</b> of play the whole prairie turns <b style="color:#d8b4fe">purple</b> for <b>50 seconds</b>. Your 🌳 Magical Trees pour their power into the land.</p>
         <ul><li>Each tree grows an <b>enlarged glowing dome</b> (about 8 columns each way). While it lasts, <b>no predator can come near</b>: any on screen are driven off when it starts and none spawn, even from hunting parties.</li>
+        <li><b>Abundant Harvest:</b> grass grows <b>8× faster</b>, foragers chew and gather <b>3× more food</b> (including passive town map food), and pups do not consume any food while the dome is active.</li>
         <li>Use the calm to <b>build rooms, dig freely, and check on sick pups</b>: shelter them (B), then right-click the 🏥 Hospital and tap Heal pups.</li>
         <li>New storms are held back while the sky is purple. A storm already raging keeps going.</li>
         <li>A <b>🔮 countdown</b> shows on the Day pill. When it ends the sky returns to the normal cycle.</li>
