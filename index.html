@@ -2383,12 +2383,10 @@
       }
 
       state.hungerTimer += dt;
-      if (state.hungerTimer >= 18) {
+      if (state.hungerTimer >= 8) {
         state.hungerTimer = 0;
-        if (!sanctuaryProtecting()) {
-          const consumption = Math.max(1, Math.floor(state.dogs.length * 0.25));
-          state.food = Math.max(0, state.food - consumption);
-        }
+        const consumption = Math.ceil(state.dogs.length * 0.5);
+        state.food = Math.max(0, state.food - consumption);
       }
 
       const maxPop = getMaxCoterieCapacity();
@@ -2414,7 +2412,7 @@
         state.breedTimer += dt * (0.6 + rooms.nursery * 1.1);
         if (state.breedTimer >= 16) {
           state.breedTimer = 0;
-          state.food -= 5;
+          state.food -= 12;
           spawnPrairieDog('forager');
           state.stats.births += 1;
           gain(8, 0);
@@ -2587,7 +2585,7 @@
         }
       });
       if (hungryCount > 0 && !sanctuaryProtecting()) {
-        state.food = Math.max(0, state.food - dt * 0.03 * hungryCount);
+        state.food = Math.max(0, state.food - dt * 0.12 * hungryCount);
         state.shelterWarnCd = (state.shelterWarnCd || 0) - dt;
         if (state.shelterWarnCd <= 0) {
           state.shelterWarnCd = 20;
