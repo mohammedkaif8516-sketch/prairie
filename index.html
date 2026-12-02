@@ -369,11 +369,18 @@
     html,body{height:100dvh;background:radial-gradient(120% 90% at 50% 0%,#241c17,#100c0a);color:var(--ink);}
     body{padding-top:env(safe-area-inset-top,0px);}
     #top-hud,#bottom-bar{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-color:var(--brass-soft);box-shadow:none;}
-    #top-hud{border-bottom:1px solid var(--brass-soft);padding:8px 14px;}
-    #bottom-bar{border-top:1px solid var(--brass-soft);padding:9px 14px calc(9px + env(safe-area-inset-bottom,0px));}
-    .stat-pill,.meter-box,.weather-pill{border-radius:999px;padding:5px 12px;background:rgba(255,248,230,.05);border:1px solid rgba(245,234,211,.14);box-shadow:none;letter-spacing:.01em;}
+    #top-hud{border-bottom:1px solid var(--brass-soft);padding:5px 10px;gap:4px;}
+    #bottom-bar{border-top:1px solid var(--brass-soft);padding:5px 10px calc(5px + env(safe-area-inset-bottom,0px));gap:6px;flex-wrap:nowrap;}
+    .hud-group,.toolbar-cluster{gap:4px;}
+    .stat-pill,.meter-box,.weather-pill{border-radius:999px;padding:3px 8px;font-size:11px;gap:4px;background:rgba(255,248,230,.05);border:1px solid rgba(245,234,211,.14);box-shadow:none;letter-spacing:0;}
+    .meter-track{width:46px;height:6px;}
     .stat-pill.town-pill{background:rgba(217,179,108,.14);border-color:rgba(217,179,108,.5);color:#f3dca6;}
-    .game-btn{border-radius:999px;padding:7px 14px;background:rgba(255,248,230,.06);border:1px solid rgba(245,234,211,.18);box-shadow:none;color:var(--ink);transition:all .18s ease;}
+    .game-btn{border-radius:999px;padding:4px 9px;font-size:11px;gap:4px;background:rgba(255,248,230,.06);border:1px solid rgba(245,234,211,.18);box-shadow:none;color:var(--ink);transition:all .18s ease;}
+    .tool-btn{padding:4px 8px;font-size:11px;}
+    .alarm-btn,.shelter-btn{padding:4px 9px;font-size:11px;}
+    #burrow-tools{flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap;}
+    #burrow-tools::-webkit-scrollbar{display:none;}
+    #bottom-bar>.toolbar-cluster:last-child{flex-shrink:0;padding-left:6px;border-left:1px solid var(--brass-soft);flex-wrap:nowrap;}
     .game-btn:hover{background:rgba(255,248,230,.12);filter:none;border-color:var(--brass);}
     .game-btn:active{transform:scale(.96);box-shadow:none;}
     .btn-emerald{background:linear-gradient(180deg,#2f9e78,#1f7a5c);border-color:rgba(110,231,183,.5);}
@@ -407,7 +414,7 @@
       #toast{top:auto;bottom:14px;}
     }
     @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important;}}
-    .kh{display:inline-block;min-width:16px;padding:0 4px;margin-left:3px;border-radius:5px;border:1px solid rgba(245,234,211,.3);font-size:10px;line-height:15px;text-align:center;opacity:.75;}
+    .kh{display:inline-block;min-width:14px;padding:0 3px;margin-left:2px;border-radius:4px;border:1px solid rgba(245,234,211,.3);font-size:9px;line-height:13px;text-align:center;opacity:.75;}
     .tool-btn.active .kh{border-color:rgba(36,26,14,.5);}
     @media (hover:none){.kh{display:none;}}
     #codex-overlay{position:absolute;inset:0;z-index:35;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(12,10,9,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
@@ -564,7 +571,7 @@
     <!-- Burrow Tools -->
     <div id="burrow-tools" class="toolbar-cluster">
       <button class="game-btn tool-btn active" data-tool="dig" title="Dig dirt, chew tall grass, or click a Lv.1–2 vent during a storm to Mud-Plug it (Q)">
-        ⛏️ Dig/Trim <span class="kh">A</span>
+        ⛏️ Dig <span class="kh">A</span>
       </button>
       <button class="game-btn tool-btn" data-tool="pack" title="Pile dirt on entrance to raise Crater Mound (W)">
         ⛰️ Pack <span class="kh">D</span>
@@ -573,22 +580,22 @@
         🧹 Flat <span class="kh">S</span>
       </button>
       <button class="game-btn tool-btn" data-tool="nursery" title="Build Dry-Grass Nursery deep at 2m+ (12🌾, 4🧱). Each nursery houses 9 more pups. Right-click / long-press a built room for info and removal.">
-        🪺 Nursery (12🌾) <span class="kh">F</span>
+        🪺 Nursery ·12🌾 <span class="kh">F</span>
       </button>
       <button class="game-btn tool-btn" data-tool="toilet" title="Build Toilet Room to maintain 100% hygiene (8🌾, 4🧱)">
-        🚽 Toilet (8🌾) <span class="kh">G</span>
+        🚽 Toilet ·8🌾 <span class="kh">G</span>
       </button>
       <button class="game-btn tool-btn" data-tool="listen" title="Listening Room (8🌾, 4🧱, rows 2–3): shows an early 👂 warning when a predator appears, and pups only hide 3.2s instead of 5.5s after your alarm. It does NOT hide pups by itself.">
-        👂 Listen (8🌾) <span class="kh">H</span>
+        👂 Listen ·8🌾 <span class="kh">H</span>
       </button>
       <button class="game-btn tool-btn" data-tool="hospital" title="Build a Hospital (10🌾, 5🧱) (K). Sick pups do not recover alone: right-click it (long-press on mobile) and choose Heal pups.">
-        🏥 Hospital (10🌾) <span class="kh">K</span>
+        🏥 Hospital ·10🌾 <span class="kh">K</span>
       </button>
       <button id="btn-tree" class="game-btn tool-btn hidden" data-tool="tree" title="Magical Tree (25🌾, 12🧱), max 2. Shoots one predator every 12s within about 5 columns. Click open ground to plant, drag to move.">
-        🌳 Tree 0/2 (25🌾) <span class="kh">T</span>
+        🌳 Tree 0/2 ·25🌾 <span class="kh">T</span>
       </button>
       <button id="btn-digger" class="game-btn" title="Auto-Diggers (max 2). Click: 1 digger, click again: 2 diggers, click again: back to 0. Keeps at least 1 forager.">
-        👷 Diggers: <span id="hud-diggers">0</span> <span class="kh">J</span>
+        👷 <span id="hud-diggers">0</span>/2 <span class="kh">J</span>
       </button>
     </div>
 
@@ -3250,22 +3257,31 @@
       const treeBtn = document.getElementById('btn-tree');
       if (treeBtn) {
         treeBtn.classList.toggle('hidden', !state.treeUnlocked);
-        const label = `🌳 Tree ${(state.trees || []).length}/${getMaxTrees()} (${TREE_COST.food}🌾) `;
+        const label = `🌳 ${(state.trees || []).length}/${getMaxTrees()} ·${TREE_COST.food}🌾 `;
         if (treeBtn.dataset.label !== label) {
           treeBtn.dataset.label = label;
           treeBtn.innerHTML = `${label}<span class="kh">T</span>`;
         }
       }
-      setText('hud-pop', `${state.dogs.length}/${getMaxCoterieCapacity()}` + (state.birthStatus ? ` · 🍼 ${state.birthStatus}` : state.breedTimer > 0 ? ` · 🍼 ${Math.min(99, Math.floor(state.breedTimer / 16 * 100))}%` : ''));
+      const shortBirth = state.birthStatus
+        ? (state.birthStatus.startsWith('colony full') ? 'Full'
+          : state.birthStatus.startsWith('needs a Nursery') ? 'No 🪺'
+          : state.birthStatus.startsWith('needs 14+') ? 'Low 🌾'
+          : state.birthStatus.startsWith('air too stale') ? 'Low O₂'
+          : state.birthStatus.startsWith('too dirty') ? 'Dirty' : state.birthStatus)
+        : (state.breedTimer > 0 ? `${Math.min(99, Math.floor(state.breedTimer / 16 * 100))}%` : '');
+      setText('hud-pop', `${state.dogs.length}/${getMaxCoterieCapacity()}` + (shortBirth ? ` · 🍼 ${shortBirth}` : ''));
+      const popPill = document.getElementById('hud-pop')?.parentElement;
+      if (popPill) popPill.title = `Coterie: ${state.dogs.length}/${getMaxCoterieCapacity()}${state.birthStatus ? ' (' + state.birthStatus + ')' : ''}`;
       setText('hud-food', Math.floor(state.food));
       setText('hud-dirt', Math.floor(state.dirt));
       setText('hud-streak', state.streak);
       setText('hud-town-pop', state.townPopulation.toLocaleString());
-      setText('hud-level', `Lv ${state.level} · ${state.xp} XP`);
+      setText('hud-level', `Lv.${state.level} (${state.xp}xp)`);
       const lvEl = document.getElementById('hud-level');
       if (lvEl && lvEl.parentElement) lvEl.parentElement.title = `Colony level. Complete each level's goals to advance. Resource yield from grass, digging and alarms is x${levelMult().toFixed(2)} (+25% per level).`;
       setText('hud-gold', state.gold);
-      setText('hud-day', `Day ${state.day} · Era ${state.era} · ⏱×${(state.pace || 0.55).toFixed(2)}` + (state.sanctuary && state.sanctuary.left > 0 ? ` · 🔮 ${Math.ceil(state.sanctuary.left)}s` : ''));
+      setText('hud-day', `D${state.day}·E${state.era} · ×${(state.pace || 0.55).toFixed(1)}` + (state.sanctuary && state.sanctuary.left > 0 ? ` · 🔮${Math.ceil(state.sanctuary.left)}s` : ''));
 
       const o2Bar = document.getElementById('hud-o2-bar');
       if (o2Bar) {
