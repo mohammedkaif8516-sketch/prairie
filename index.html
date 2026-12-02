@@ -1641,6 +1641,7 @@
           }
           return;
         }
+        if (sanctuaryProtecting()) return;
         t.cd = Math.max(0, (t.cd === undefined ? TREE_INTERVAL : t.cd) - dt);
         if (t.cd > 0) return;
         const tx = layout.gridLeft + t.x * layout.tileW;
@@ -1906,6 +1907,8 @@
         s.cd = Math.max(0, (s.cd || 0) - dt);
         if (s.cd > 0) return;
 
+        // During Magic Sanctuary, let predators reach the purple dome to get burned
+        if (sanctuaryProtecting()) return;
         // Detect any unalarmed predator inside the visible prairie width
         const cands = state.predators
           .filter(p => !p.scared && p.x > 12 && p.x < layout.width - 12)
@@ -3120,10 +3123,12 @@
       if (shelterBtn) shelterBtn.classList.toggle('storm-pulse', state.isStorm && state.dogs.some(d => d.role === 'forager' && d.state !== 'hiding' && d.y < 0.2));
 
       // 6. Predators
-      state.predatorSpawnTimer -= hdt;
+      state.predatorSpawnTimer -= sanctuaryProtecting() ? dt * 1.6 : hdt;
       if (state.predatorSpawnTimer <= 0) {
         spawnPredator();
-        state.predatorSpawnTimer = Math.max(6.5, 21.0 - state.dogs.length * 0.45) * Math.max(0.5, 1 - (state.day - 1) * 0.012);
+        state.predatorSpawnTimer = sanctuaryProtecting()
+          ? 7.5
+          : Math.max(14.0, 26.0 - state.dogs.length * 0.25) * Math.max(0.7, 1 - (state.day - 1) * 0.005);
       }
 
       state.predators.forEach(p => {
