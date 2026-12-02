@@ -1329,6 +1329,10 @@
       if (state.trees.some(t => t !== ignoreTree && Math.abs(t.x - (col + 0.5)) < 1.6)) return 'Too close to another tree';
       return null;
     }
+    const TREE_SPROUT_DUR = 3.0;
+    function createTreeObj(col) {
+      return { id: Math.random(), x: col + 0.5, cd: TREE_INTERVAL, sprout: 0, sproutDur: TREE_SPROUT_DUR, sparkTimer: 0 };
+    }
     function placeTreeAt(col, x, y) {
       if (!state.treeUnlocked) { addPopup('🌳 Build 3 hospitals or 3 nurseries first', x, y, '#fca5a5'); return; }
       if (state.trees.length >= MAX_TREES) { addPopup('Max 2 trees! Drag one to move it', x, y, '#fca5a5'); return; }
@@ -1337,10 +1341,10 @@
       if (state.food < TREE_COST.food || state.dirt < TREE_COST.dirt) { addPopup(`Need ${TREE_COST.food}🌾 & ${TREE_COST.dirt}🧱!`, x, y, '#fca5a5'); return; }
       state.food -= TREE_COST.food;
       state.dirt -= TREE_COST.dirt;
-      state.trees.push({ id: Math.random(), x: col + 0.5, cd: TREE_INTERVAL });
+      state.trees.push(createTreeObj(col));
       sfx.playBuild();
-      spawnParticles(x, layout.surfaceHeight - 20, ['#c4b5fd', '#6ee7b7', '#ffffff'], 18, 1);
-      addPopup('🌳 Magical Tree planted!', x, y, '#c4b5fd');
+      spawnParticles(x, layout.surfaceHeight - 4, ['#c4b5fd', '#6ee7b7', '#f5d0fe', '#ffffff'], 16, 0.85);
+      addPopup('✨ Tree rising from the earth...', x, y, '#c4b5fd');
     }
     function autoPlaceFirstTree() {
       const ents = state.entrances.map(e => e.col);
@@ -1353,9 +1357,9 @@
         if (score < bestScore) { bestScore = score; best = c; }
       }
       if (best === null) return false;
-      state.trees.push({ id: Math.random(), x: best + 0.5, cd: TREE_INTERVAL });
+      state.trees.push(createTreeObj(best));
       const px = layout.gridLeft + (best + 0.5) * layout.tileW;
-      spawnParticles(px, layout.surfaceHeight - 20, ['#c4b5fd', '#6ee7b7', '#ffffff'], 24, 1.1);
+      spawnParticles(px, layout.surfaceHeight - 4, ['#c4b5fd', '#6ee7b7', '#f5d0fe', '#ffffff'], 18, 0.9);
       return true;
     }
     function treeAtClient(clientX, clientY) {
@@ -1476,6 +1480,23 @@
       }
       if (!state.trees.length) return;
       state.trees.forEach(t => {
+        if (t.sprout !== undefined && t.sprout < 1) {
+          const dur = t.sproutDur || TREE_SPROUT_DUR;
+          t.sprout = Math.min(1, t.sprout + dt / dur);
+          t.sparkTimer = (t.sparkTimer || 0) - dt;
+          if (t.sparkTimer <= 0) {
+            t.sparkTimer = 0.14;
+            const tx = layout.gridLeft + t.x * layout.tileW + (Math.random() - 0.5) * 34;
+            const ty = layout.surfaceHeight - 4 - t.sprout * 36;
+            spawnParticles(tx, ty, ['#e9d5ff', '#6ee7b7', '#fef08a', '#ffffff'], 3, 0.55);
+          }
+          if (t.sprout >= 1) {
+            const tx = layout.gridLeft + t.x * layout.tileW;
+            spawnParticles(tx, layout.surfaceHeight - 16, ['#c4b5fd', '#6ee7b7', '#ffffff'], 14, 0.85);
+            addPopup('🌳 Magical Tree rooted!', tx, layout.surfaceHeight - 54, '#c4b5fd');
+          }
+          return;
+        }
         t.cd = Math.max(0, (t.cd === undefined ? TREE_INTERVAL : t.cd) - dt);
         if (t.cd > 0) return;
         const tx = layout.gridLeft + t.x * layout.tileW;
@@ -1489,40 +1510,52 @@
         t.cd = TREE_INTERVAL;
       });
     }
-    function drawMagicTree(x, base, sf, charge, alpha, id) {
+    function drawMagicTree(x, base, sf, charge, alpha, id, sprout = 1) {
       const t = state.time;
-      const ready = charge >= 1;
-      const cy = base - 44 * sf;
+      const sp = Math.max(0, Math.min(1, sprout));
+      const easeOutCubic = 1 - Math.pow(1 - sp, 3);
+      const settleBounce = sp < 1 ? Math.sin(sp * Math.PI) * 0.08 : 0;
+      const heightScale = easeOutCubic + settleBounce;
+      const leafSpread = sp < 1
+        ? 0.45 + 0.65 * Math.pow(sp, 1.35) - 0.1 * Math.sin(sp * Math.PI * 2) * (1 - sp)
+        : 1;
+      // Rise gently up from just below the ground surface
+      const riseOffset = (1 - easeOutCubic) * 26 * sf;
+      const ready = charge >= 1 && sp >= 1;
+      const cy = base - 44 * sf * Math.max(0.25, heightScale) + riseOffset;
       ctx.save();
-      ctx.globalAlpha = alpha;
-      // glowing aura
+      ctx.globalAlpha = alpha * Math.min(1, 0.25 + sp * 0.9);
+      // glowing aura (sprinkles outward as tree emerges)
       const pulse = 0.86 + 0.14 * Math.sin(t * 2.4 + id * 7);
-      const ar = (52 + (ready ? 10 : 0) + sanctuaryFactor() * 38) * sf * pulse;
+      const auraScale = sp < 1 ? (0.45 + sp * 0.85) : 1;
+      const ar = (52 + (ready ? 10 : 0) + sanctuaryFactor() * 38) * sf * pulse * auraScale;
       const g = ctx.createRadialGradient(x, cy, 4, x, cy, ar);
-      g.addColorStop(0, ready ? 'rgba(233, 213, 255, 0.75)' : 'rgba(196, 181, 253, 0.48)');
-      g.addColorStop(0.5, 'rgba(110, 231, 183, 0.24)');
+      g.addColorStop(0, ready ? 'rgba(233, 213, 255, 0.75)' : 'rgba(196, 181, 253, 0.54)');
+      g.addColorStop(0.5, 'rgba(110, 231, 183, 0.28)');
       g.addColorStop(1, 'rgba(110, 231, 183, 0)');
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(x, cy, ar, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(167, 139, 250, 0.28)';
-      ctx.beginPath(); ctx.ellipse(x, base, 26 * sf * pulse, 5 * sf, 0, 0, Math.PI * 2); ctx.fill();
-      // trunk
+      ctx.fillStyle = 'rgba(167, 139, 250, 0.32)';
+      ctx.beginPath(); ctx.ellipse(x, base, 26 * sf * pulse * auraScale, 5 * sf * auraScale, 0, 0, Math.PI * 2); ctx.fill();
+      // trunk (grows up from ground)
       ctx.fillStyle = '#78350f';
       ctx.beginPath();
-      ctx.moveTo(x - 6 * sf, base);
-      ctx.quadraticCurveTo(x - 3 * sf, base - 16 * sf, x - 3.5 * sf, base - 34 * sf);
-      ctx.lineTo(x + 3.5 * sf, base - 34 * sf);
-      ctx.quadraticCurveTo(x + 3 * sf, base - 16 * sf, x + 6 * sf, base);
+      ctx.moveTo(x - 6 * sf * leafSpread, base + riseOffset);
+      ctx.quadraticCurveTo(x - 3 * sf, base - 16 * sf * heightScale + riseOffset, x - 3.5 * sf, base - 34 * sf * heightScale + riseOffset);
+      ctx.lineTo(x + 3.5 * sf, base - 34 * sf * heightScale + riseOffset);
+      ctx.quadraticCurveTo(x + 3 * sf, base - 16 * sf * heightScale + riseOffset, x + 6 * sf * leafSpread, base + riseOffset);
       ctx.closePath(); ctx.fill();
       ctx.strokeStyle = '#451a03'; ctx.lineWidth = 1; ctx.stroke();
-      // canopy
+      // canopy (leaves spread outward as sprout progresses)
       const blobs = [[-11, -4, 13], [11, -4, 13], [0, -13, 15], [0, 2, 12]];
       blobs.forEach(([ox, oy, r], i) => {
-        const bx = x + ox * sf, by = cy + oy * sf;
-        const cg = ctx.createRadialGradient(bx - 3 * sf, by - 4 * sf, 1, bx, by, r * sf);
+        const bx = x + ox * sf * leafSpread;
+        const by = cy + oy * sf * Math.max(0.4, heightScale);
+        const br = r * sf * (0.45 + 0.55 * leafSpread);
+        const cg = ctx.createRadialGradient(bx - 3 * sf, by - 4 * sf, 1, bx, by, br);
         cg.addColorStop(0, '#a7f3d0'); cg.addColorStop(0.6, '#34d399'); cg.addColorStop(1, '#047857');
         ctx.fillStyle = cg;
-        ctx.beginPath(); ctx.arc(bx, by, r * sf, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
       });
       ctx.strokeStyle = 'rgba(221, 214, 254, 0.75)'; ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.arc(x, cy - 3 * sf, 21 * sf, 0, Math.PI * 2); ctx.stroke();
@@ -1577,7 +1610,7 @@
           ctx.beginPath(); ctx.moveTo(x - range, base - 4); ctx.lineTo(x + range, base - 4); ctx.stroke();
           ctx.restore();
         }
-        drawMagicTree(x, base, sf, charge, dragging ? 0.8 : 1, tree.id);
+        drawMagicTree(x, base, sf, charge, dragging ? 0.8 : 1, tree.id, tree.sprout ?? 1);
       });
       // placement ghost
       if (state.tool === 'tree' && state.treeUnlocked && state.trees.length < MAX_TREES && state.hoverPos && state.hoverPos.y < layout.surfaceHeight + 12) {
