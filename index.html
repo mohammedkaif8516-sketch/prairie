@@ -584,7 +584,7 @@
       <button class="game-btn tool-btn" data-tool="hospital" title="Build a Hospital (10🌾, 5🧱) (K). Sick pups do not recover alone: right-click it (long-press on mobile) and choose Heal pups.">
         🏥 Hospital (10🌾) <span class="kh">K</span>
       </button>
-      <button id="btn-tree" class="game-btn tool-btn hidden" data-tool="tree" title="Magical Tree (25🌾, 12🧱), max 2. Shoots one predator every 12s within about 7 columns. Click open ground to plant, drag to move.">
+      <button id="btn-tree" class="game-btn tool-btn hidden" data-tool="tree" title="Magical Tree (25🌾, 12🧱), max 2. Shoots one predator every 12s within about 5 columns. Click open ground to plant, drag to move.">
         🌳 Tree 0/2 (25🌾) <span class="kh">T</span>
       </button>
       <button id="btn-digger" class="game-btn" title="Auto-Diggers (max 2). Click: 1 digger, click again: 2 diggers, click again: back to 0. Keeps at least 1 forager.">
@@ -1318,7 +1318,7 @@
     const MAX_TREES = 2;
     const TREE_COST = { food: 25, dirt: 12 };
     const TREE_INTERVAL = 12;      // seconds between shots
-    const TREE_RANGE_COLS = 7;     // reach, in burrow columns
+    const TREE_RANGE_COLS = 5;     // reach, in burrow columns
     const TREE_COLOR = '#c4b5fd';
     // Magic Sanctuary: purple sky every 3 minutes, trees shield the land for 50 seconds
     const SANCT_PERIOD = 180, SANCT_DURATION = 50, SANCT_RADIUS_COLS = 8;
@@ -2932,16 +2932,18 @@
       updateObjectivesUI();
     }
     function healProgressHtml() {
-      const sick = state.dogs.filter(d => d.sick > 0);
-      if (!sick.length) return '';
-      return sick.map((d, i) => {
+      const sickEntries = state.dogs
+        .map((d, idx) => ({ d, pupNum: idx + 1 }))
+        .filter(({ d }) => d.sick > 0);
+      if (!sickEntries.length) return '';
+      return sickEntries.map(({ d, pupNum }) => {
         const { p, stage } = healStage(d);
         const mark = stage === 0
           ? '<span style="color:#facc15;font-size:15px;line-height:1">●</span>'
           : `<span style="color:#4ade80;font-weight:900;letter-spacing:1px">${'+'.repeat(stage)}</span>`;
         const underground = d.y > 1.0 && d.lock !== 'out';
         const status = d.healing ? 'healing' : (!underground ? 'outside: needs shelter' : (state.healOrder ? 'waiting' : 'sick'));
-        return `<div style="display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:11px;padding:2px 0"><span>Pup ${i + 1} ${mark}</span><span style="opacity:.75">${Math.round(p * 100)}% · ${status}</span></div>`;
+        return `<div style="display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:11px;padding:2px 0"><span>🤒 Pup #${pupNum} ${mark}</span><span style="opacity:.75">${Math.round(p * 100)}% · ${status}</span></div>`;
       }).join('');
     }
     function refreshRoomMenuProgress() {
