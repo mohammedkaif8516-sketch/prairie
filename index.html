@@ -936,7 +936,7 @@
       };
 
       TOWN_GOAL = 10000;
-      Object.assign(state, { era: 1, day: 1, dayTimer: 0, eventTimer: 50, level: 1, xp: 0, gold: 0, goalSticky: {}, goalsHtml: '', stats: { storms: 0, shelters: 0, moves: 0, births: 0, deaths: 0 } });
+      Object.assign(state, { era: 1, day: 1, dayTimer: 0, eventTimer: 50, level: 1, xp: 0, gold: 0, goalSticky: {}, goalsHtml: '', stats: { storms: 0, shelters: 0, moves: 0, births: 0, deaths: 0, alarms: 0, burns: 0 } });
       spawnPrairieDog('sentinel');
       spawnPrairieDog('forager');
       spawnPrairieDog('forager');
@@ -1434,6 +1434,7 @@
       p.alarmed = true;
       p.zapped = true;
       p.purpleBurn = true;
+      if (state.stats) state.stats.burns = (state.stats.burns || 0) + 1;
       p.vx = -Math.sign(p.vx || 1) * Math.max(Math.abs(p.vx), 24) * 0.42;
       const partLabel = p.species === 'hawk' ? 'wings' : p.species === 'coyote' ? 'tail' : 'hair';
       spawnParticles(p.x, p.y, ['#a855f7', '#e879f9', '#f5d0fe', '#ffffff'], 16, 0.85);
@@ -2587,6 +2588,7 @@
         });
 
         state.streak += 1;
+        if (state.stats) state.stats.alarms = (state.stats.alarms || 0) + 1;
         gain(isDoubleTap ? 10 : 5, isDoubleTap ? 2 : 1);
         if (state.tutorial) state.tutorial.alarmedCount += 1;
         const foodBonus = scaled(isDoubleTap ? 5 : 2);
@@ -3579,38 +3581,48 @@
 
     const COLONY_LEVELS = [
       { title: 'Settling In', goals: [
-        { label: 'Chew tall grass for sightlines', test: s => s.grass.filter(g => g.height < 0.35).length >= 10, prog: s => `${Math.min(10, s.grass.filter(g => g.height < 0.35).length)}/10` },
-        { label: 'Dig 3m deep (bottom row)', test: s => s.grid[7].some(v => v === 1) },
-        { label: 'Pack a Tall Crater Mound (Lv.3)', test: s => s.entrances.some(e => e.level >= 3) } ] },
-      { title: 'Fresh Air and Homes', goals: [
-        { label: 'Open 2 exits (Lv.1 + Lv.3) for Bernoulli air', test: s => s.bernoulliActive },
-        { label: 'Build a Nursery', test: s => getRoomCounts(true).nursery >= 1 },
-        { label: 'Build a Toilet Room', test: s => getRoomCounts(true).toilet >= 1 } ] },
-      { title: 'A Growing Family', goals: [
-        { label: 'Grow the coterie to 6 pups', test: s => s.dogs.length >= 6, prog: s => `${Math.min(6, s.dogs.length)}/6` },
-        { label: 'Build a Listening Room', test: s => getRoomCounts(true).listen >= 1 },
-        { label: 'Build a Hospital', test: s => getRoomCounts(true).hospital >= 1 } ] },
-      { title: 'Storm Season', goals: [
-        { label: 'Survive 3 storms', test: s => s.stats.storms >= 3, prog: s => `${Math.min(3, s.stats.storms)}/3` },
-        { label: 'Seal pups inside with Shelter and a Lv.3 crater', test: s => s.stats.shelters >= 1 },
-        { label: 'Link 2 clans on the Town Map', test: s => s.teethChecksDone >= 2, prog: s => `${Math.min(2, s.teethChecksDone)}/2` } ] },
-      { title: 'Working Together', goals: [
-        { label: 'Assign 2 Auto-Diggers', test: s => s.dogs.filter(d => d.role === 'digger').length >= 2 },
-        { label: 'Move a room by drag and drop', test: s => s.stats.moves >= 1 },
-        { label: 'Grow the coterie to 10 pups', test: s => s.dogs.length >= 10, prog: s => `${Math.min(10, s.dogs.length)}/10` } ] },
-      { title: 'Prairie Town', goals: [
-        { label: 'Reach 1,500 town population', test: s => s.townPopulation >= 1500, prog: s => `${Math.min(1500, s.townPopulation)}/1500` },
-        { label: 'Survive until Day 10', test: s => s.day >= 10, prog: s => `${Math.min(10, s.day)}/10` },
-        { label: 'Link 6 clans on the Town Map', test: s => s.teethChecksDone >= 6, prog: s => `${Math.min(6, s.teethChecksDone)}/6` } ] }
+        { label: 'Trim 10 tall grass patches for sightlines', test: s => s.grass.filter(g => g.height < 0.35).length >= 10, prog: s => `${Math.min(10, s.grass.filter(g => g.height < 0.35).length)}/10` },
+        { label: 'Dig down to 3m depth (bottom row)', test: s => s.grid[7].some(v => v === 1) },
+        { label: 'Pack a floodproof Lv.3 Crater Mound', test: s => s.entrances.some(e => e.level >= 3) } ] },
+      { title: 'Fresh Air & Chambers', goals: [
+        { label: 'Open 2 exits (Lv.1 + Lv.3) for Bernoulli airflow', test: s => s.bernoulliActive },
+        { label: 'Build a Dry-Grass Nursery at 2m+ depth', test: s => getRoomCounts(true).nursery >= 1 },
+        { label: 'Build a Toilet Room to keep hygiene high', test: s => getRoomCounts(true).toilet >= 1 } ] },
+      { title: 'Lookout & Family', goals: [
+        { label: 'Sound 3 accurate predator alarms', test: s => (s.stats.alarms || 0) >= 3, prog: s => `${Math.min(3, s.stats.alarms || 0)}/3` },
+        { label: 'Build a Listening Room in rows 2–3', test: s => getRoomCounts(true).listen >= 1 },
+        { label: 'Grow the coterie to 6 pups', test: s => s.dogs.length >= 6, prog: s => `${Math.min(6, s.dogs.length)}/6` } ] },
+      { title: 'Weathering the Storm', goals: [
+        { label: 'Build a Hospital to treat rain sickness', test: s => getRoomCounts(true).hospital >= 1 },
+        { label: 'Survive 2 prairie rainstorms', test: s => s.stats.storms >= 2, prog: s => `${Math.min(2, s.stats.storms)}/2` },
+        { label: 'Seal pups underground with Shelter + Lv.3 craters', test: s => s.stats.shelters >= 1 } ] },
+      { title: 'Clan Diplomacy', goals: [
+        { label: 'Link 3 neighbor clans on the Town Map', test: s => s.teethChecksDone >= 3, prog: s => `${Math.min(3, s.teethChecksDone)}/3` },
+        { label: 'Assign 2 Auto-Diggers (key J)', test: s => s.dogs.filter(d => d.role === 'digger').length >= 2, prog: s => `${Math.min(2, s.dogs.filter(d => d.role === 'digger').length)}/2` },
+        { label: 'Grow the coterie to 12 pups', test: s => s.dogs.length >= 12, prog: s => `${Math.min(12, s.dogs.length)}/12` } ] },
+      { title: 'Arcane Grove', goals: [
+        { label: 'Unlock & grow a Magical Tree (3 hospitals or 3 nurseries)', test: s => (s.trees || []).length >= 1 },
+        { label: 'Grow the coterie to 20 pups', test: s => s.dogs.length >= 20, prog: s => `${Math.min(20, s.dogs.length)}/20` },
+        { label: 'Reach 1,500 town population', test: s => s.townPopulation >= 1500, prog: s => `${Math.min(1500, s.townPopulation).toLocaleString()}/1,500` } ] },
+      { title: 'Sanctuary & Radar', goals: [
+        { label: 'Repel 2 predators with the Purple Dome', test: s => (s.stats.burns || 0) >= 2, prog: s => `${Math.min(2, s.stats.burns || 0)}/2` },
+        { label: 'Build a Stone Lookout Spire (1,000🌾, key R)', test: s => (s.spires || []).length >= 1 },
+        { label: 'Link 8 clans on the Town Map', test: s => s.teethChecksDone >= 8, prog: s => `${Math.min(8, s.teethChecksDone)}/8` } ] },
+      { title: 'Prairie Metropolis', goals: [
+        { label: 'Grow a mega-coterie of 35 pups', test: s => s.dogs.length >= 35, prog: s => `${Math.min(35, s.dogs.length)}/35` },
+        { label: 'Reach 5,000 town population', test: s => s.townPopulation >= 5000, prog: s => `${Math.min(5000, s.townPopulation).toLocaleString()}/5,000` },
+        { label: 'Reach Era 2 on the Town Map', test: s => s.era >= 2, prog: s => `Era ${s.era}/2` } ] }
     ];
     function goalsForLevel(n) {
       if (n <= COLONY_LEVELS.length) return COLONY_LEVELS[n - 1];
       const k = n - COLONY_LEVELS.length;
+      const targetPop = 10000 * k;
+      const targetStorms = 4 + k * 3;
+      const targetCoterie = Math.min(80, 35 + k * 8);
       return { title: `Prairie Legend ${k}`, goals: [
-        { label: `Reach ${(3000 * k).toLocaleString()} town population`, test: s => s.townPopulation >= 3000 * k, prog: s => `${Math.min(3000 * k, s.townPopulation)}/${3000 * k}` },
-        { label: `Survive ${3 + k * 3} storms in total`, test: s => s.stats.storms >= 3 + k * 3, prog: s => `${Math.min(3 + k * 3, s.stats.storms)}/${3 + k * 3}` },
-        { label: `Reach Day ${10 + k * 8}`, test: s => s.day >= 10 + k * 8, prog: s => `${Math.min(10 + k * 8, s.day)}/${10 + k * 8}` },
-        { label: `Keep ${Math.min(16, 10 + k)} pups at once`, test: s => s.dogs.length >= Math.min(16, 10 + k) } ] };
+        { label: `Reach ${targetPop.toLocaleString()} town population`, test: s => s.townPopulation >= targetPop, prog: s => `${Math.min(targetPop, s.townPopulation).toLocaleString()}/${targetPop.toLocaleString()}` },
+        { label: `Survive ${targetStorms} total storms`, test: s => s.stats.storms >= targetStorms, prog: s => `${Math.min(targetStorms, s.stats.storms)}/${targetStorms}` },
+        { label: `Maintain ${targetCoterie} pups in your coterie`, test: s => s.dogs.length >= targetCoterie, prog: s => `${Math.min(targetCoterie, s.dogs.length)}/${targetCoterie}` } ] };
     }
     function progressColonyLevel() {
       if (!state.running || (state.tutorial && state.tutorial.active)) return;
@@ -4060,7 +4072,9 @@
         const pr = (!d && g.prog) ? ` <small>(${g.prog(state)})</small>` : '';
         return `<div class="goal-item${d ? ' goal-done' : ''}">${d ? '✅' : '⬜'} ${g.label}${pr}</div>`;
       }).join('');
-      const html = `<div class="lvl-head">LEVEL ${state.level} · ${L.title}</div><div class="lvl-bar"><i style="width:${(done / L.goals.length) * 100}%"></i></div>${rows}<div class="lvl-foot">✨ ${state.xp} XP · 🪙 ${state.gold}</div>`;
+      const nextXp = 30 + state.level * 15;
+      const nextGold = 10 + state.level * 5;
+      const html = `<div class="lvl-head">LEVEL ${state.level} · ${L.title}</div><div class="lvl-bar"><i style="width:${(done / L.goals.length) * 100}%"></i></div>${rows}<div class="lvl-foot">🎁 Reward: +${nextXp} XP · +${nextGold} 🪙</div>`;
       if (html !== state.goalsHtml) { state.goalsHtml = html; list.innerHTML = html; }
     }
 
