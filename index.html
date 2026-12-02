@@ -2506,8 +2506,10 @@
           return;
         }
         dog.healing = false;
+        const dogPx = layout.gridLeft + dog.x * layout.tileW;
+        const underPurpleDome = sanctuaryProtecting() && sanctuaryZoneHit(dogPx);
         const outside = dog.state !== 'hiding' && dog.y < 0.2;
-        if (state.isStorm && outside) {
+        if (state.isStorm && outside && !underPurpleDome) {
           dog.wet = (dog.wet || 0) + hdt;
           if (dog.wet > 3) {
             dog.sick = 40;
