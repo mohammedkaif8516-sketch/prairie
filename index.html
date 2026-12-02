@@ -1428,6 +1428,7 @@
       let sc = state.sanctuary;
       if (!sc) sc = state.sanctuary = { nextAt: (Math.floor(state.time / SANCT_PERIOD) + 1) * SANCT_PERIOD, left: 0 };
       if (sc.left > 0) {
+        sc.warnedSec = null;
         const protectedNow = sanctuaryProtecting();
         sc.left = Math.max(0, sc.left - dt);
         if (sc.left === 0) {
@@ -1437,6 +1438,7 @@
         }
       } else if (state.time >= sc.nextAt) {
         sc.left = SANCT_DURATION;
+        sc.warnedSec = null;
         while (sc.nextAt <= state.time) sc.nextAt += SANCT_PERIOD;
         if (state.trees.length) {
           state.predators.forEach(pr => banishPredator(pr));
@@ -1446,42 +1448,146 @@
           toast('🔮 The sky turns purple, but you have no Magical Tree to channel it, so the land is NOT protected. Unlock a tree (3 hospitals or 3 nurseries) and plant it to be safe at the next purple sky in 3 minutes.', 9000);
           addPopup('🔮 Purple sky: no tree, no protection', layout.width * 0.5, 44, '#fca5a5');
         }
+      } else {
+        const rem = Math.ceil(sc.nextAt - state.time);
+        if (rem >= 1 && rem <= 3 && sc.warnedSec !== rem) {
+          sc.warnedSec = rem;
+          addPopup(`🔮 Purple sky arriving in ${rem}...`, layout.width * 0.5, 58, '#e9d5ff');
+          sfx.playTone(540 + (4 - rem) * 140, 720 + (4 - rem) * 140, 0.14, 'sine', 0.12);
+        }
       }
     }
+
     function drawSanctuaryDome(x, base, id, f) {
       const rx = layout.tileW * SANCT_RADIUS_COLS;
-      const ry = Math.min(rx * 0.62, base - 8);
+      const ry = Math.min(rx * 0.64, base - 6);
       const t = state.time;
-      const pulse = 0.96 + 0.04 * Math.sin(t * 2.2 + id * 5);
+      const pulse = 0.975 + 0.025 * Math.sin(t * 2.0 + id * 5);
+      const curRx = rx * pulse;
+      const curRy = ry * pulse;
+
       ctx.save();
       ctx.globalAlpha = f;
-      ctx.beginPath(); ctx.rect(0, 0, layout.width, base + 4); ctx.clip();
+      ctx.beginPath();
+      ctx.rect(0, 0, layout.width, base + 8);
+      ctx.clip();
+
+      // 1. Soft Outer Ambient Halo
       ctx.save();
-      ctx.translate(x, base); ctx.scale(1, ry / rx);
-      const g = ctx.createRadialGradient(0, 0, rx * 0.08, 0, 0, rx * pulse);
-      g.addColorStop(0, 'rgba(240, 225, 255, 0.42)');
-      g.addColorStop(0.6, 'rgba(192, 132, 252, 0.20)');
-      g.addColorStop(0.93, 'rgba(147, 51, 234, 0.30)');
-      g.addColorStop(1, 'rgba(147, 51, 234, 0)');
+      ctx.translate(x, base);
+      ctx.scale(1, curRy / curRx);
+      const halo = ctx.createRadialGradient(0, 0, curRx * 0.85, 0, 0, curRx * 1.18);
+      halo.addColorStop(0, 'rgba(192, 132, 252, 0.24)');
+      halo.addColorStop(0.55, 'rgba(147, 51, 234, 0.10)');
+      halo.addColorStop(1, 'rgba(88, 28, 135, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, 0, curRx * 1.18, Math.PI, Math.PI * 2);
+      ctx.closePath();
+      ctx.fill();
+
+      // 2. Deep Royal-Purple Volumetric Dome Fill
+      const g = ctx.createRadialGradient(0, -curRx * 0.12, curRx * 0.05, 0, 0, curRx);
+      g.addColorStop(0, 'rgba(250, 245, 255, 0.36)');
+      g.addColorStop(0.38, 'rgba(216, 180, 254, 0.18)');
+      g.addColorStop(0.75, 'rgba(147, 51, 234, 0.24)');
+      g.addColorStop(0.94, 'rgba(107, 33, 168, 0.44)');
+      g.addColorStop(1, 'rgba(245, 208, 254, 0.62)');
       ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(0, 0, rx * pulse, Math.PI, Math.PI * 2); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, curRx, Math.PI, Math.PI * 2);
+      ctx.closePath();
+      ctx.fill();
       ctx.restore();
-      ctx.strokeStyle = 'rgba(233, 213, 255, 0.9)'; ctx.lineWidth = 2.4;
-      ctx.shadowColor = 'rgba(192, 132, 252, 0.9)'; ctx.shadowBlur = 10;
-      ctx.beginPath(); ctx.ellipse(x, base, rx * pulse, ry * pulse, 0, Math.PI, Math.PI * 2); ctx.stroke();
-      ctx.shadowBlur = 0;
-      ctx.setLineDash([8, 7]); ctx.lineDashOffset = -t * 14; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(x, base, rx * pulse, 5, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.setLineDash([]);
-      for (let i = 0; i < 16; i++) {
-        const a = Math.PI + ((i * 0.618 + t * 0.05) % 1) * Math.PI;
-        const rise = (t * 0.25 + i * 0.37) % 1;
-        const px = x + Math.cos(a) * rx * 0.96 * (1 - rise * 0.15);
-        const py = base + Math.sin(a) * ry * (0.35 + 0.6 * rise);
-        ctx.globalAlpha = f * (0.8 - rise * 0.7);
-        ctx.fillStyle = i % 2 ? '#f5d0fe' : '#e9d5ff';
-        ctx.beginPath(); ctx.arc(px, py, 1.8, 0, Math.PI * 2); ctx.fill();
+
+      // 3. Geodesic Longitude Energy Ribs & Latitude Band inside the Dome
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(x, base, curRx, curRy, 0, Math.PI, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+
+      ctx.strokeStyle = 'rgba(243, 232, 255, 0.22)';
+      ctx.lineWidth = 1.2;
+      [-0.65, -0.32, 0, 0.32, 0.65].forEach(offset => {
+        ctx.beginPath();
+        ctx.ellipse(x, base, Math.max(4, Math.abs(offset) * curRx), curRy, 0, Math.PI, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      // Sweeping Shimmer Wave traveling across the dome
+      const sweepX = x + Math.sin(t * 0.85 + id) * curRx * 0.75;
+      const shimmer = ctx.createLinearGradient(sweepX - curRx * 0.35, base - curRy, sweepX + curRx * 0.35, base);
+      shimmer.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      shimmer.addColorStop(0.5, 'rgba(250, 232, 255, 0.22)');
+      shimmer.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = shimmer;
+      ctx.fillRect(x - curRx, base - curRy, curRx * 2, curRy);
+      ctx.restore();
+
+      // 4. Double-Layered Luminous Dome Rim
+      ctx.save();
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.65)';
+      ctx.lineWidth = 4.5;
+      ctx.shadowColor = 'rgba(168, 85, 247, 0.95)';
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.ellipse(x, base, curRx, curRy, 0, Math.PI, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(253, 244, 255, 0.96)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(x, base, curRx, curRy, 0, Math.PI, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // 5. Rotating Runic Ground Boundary Rings
+      ctx.save();
+      ctx.strokeStyle = 'rgba(245, 208, 254, 0.88)';
+      ctx.setLineDash([10, 6, 2, 6]);
+      ctx.lineDashOffset = -t * 18;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(x, base, curRx, 5.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)';
+      ctx.setLineDash([4, 10]);
+      ctx.lineDashOffset = t * 12;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(x, base, curRx * 0.86, 3.8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // 6. Floating Lavender & Gold Spirit Motes
+      for (let i = 0; i < 24; i++) {
+        const seed = i * 0.6180339;
+        const angle = Math.PI + ((seed + t * 0.04) % 1) * Math.PI;
+        const rise = (t * 0.22 + i * 0.29) % 1;
+        const radialSpread = 0.25 + ((i * 37) % 75) / 100;
+        const drift = Math.sin(t * 2.4 + i * 1.9) * 5;
+        const px = x + Math.cos(angle) * curRx * radialSpread + drift;
+        const py = base + Math.sin(angle) * curRy * (0.2 + 0.76 * rise);
+        const alpha = f * Math.sin(rise * Math.PI) * 0.9;
+        const radius = (i % 3 === 0) ? 2.3 : 1.5;
+
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.45;
+        ctx.fillStyle = i % 3 === 0 ? '#fde047' : '#d8b4fe';
+        ctx.beginPath();
+        ctx.arc(px, py, radius * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = i % 3 === 0 ? '#fef9c3' : '#ffffff';
+        ctx.beginPath();
+        ctx.arc(px, py, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
+
       ctx.restore();
     }
     function updateTrees(dt) {
@@ -3308,15 +3414,36 @@
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, W, layout.surfaceHeight);
 
-      // Magic Sanctuary: the whole sky fades to purple
+      // Magic Sanctuary: the whole sky fades to a deep royal-violet aurora
       const sanct = sanctuaryFactor();
       if (sanct > 0) {
         const pg = ctx.createLinearGradient(0, 0, 0, layout.surfaceHeight);
-        pg.addColorStop(0, '#2e1065'); pg.addColorStop(0.5, '#7e22ce'); pg.addColorStop(1, '#e879f9');
+        pg.addColorStop(0, '#16072b');
+        pg.addColorStop(0.45, '#4c1d95');
+        pg.addColorStop(0.82, '#9333ea');
+        pg.addColorStop(1, '#f0abfc');
         ctx.save();
-        ctx.globalAlpha = sanct * (state.isStorm ? 0.8 : 0.95);
+        ctx.globalAlpha = sanct * (state.isStorm ? 0.82 : 0.96);
         ctx.fillStyle = pg;
         ctx.fillRect(0, 0, W, layout.surfaceHeight);
+
+        // Soft drifting aurora wave across the upper sky
+        const aurGrad = ctx.createLinearGradient(0, layout.surfaceHeight * 0.1, W, layout.surfaceHeight * 0.65);
+        aurGrad.addColorStop(0, 'rgba(192, 132, 252, 0)');
+        aurGrad.addColorStop(0.35, 'rgba(232, 121, 249, 0.22)');
+        aurGrad.addColorStop(0.65, 'rgba(129, 140, 248, 0.20)');
+        aurGrad.addColorStop(1, 'rgba(192, 132, 252, 0)');
+        ctx.fillStyle = aurGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, layout.surfaceHeight * 0.55);
+        for (let ax = 0; ax <= W; ax += 28) {
+          const ay = layout.surfaceHeight * 0.34 + Math.sin(ax * 0.014 + state.time * 0.9) * 12;
+          ctx.lineTo(ax, ay);
+        }
+        ctx.lineTo(W, layout.surfaceHeight * 0.72);
+        ctx.lineTo(0, layout.surfaceHeight * 0.72);
+        ctx.closePath();
+        ctx.fill();
         ctx.restore();
       }
 
