@@ -1322,6 +1322,12 @@
     const TREE_COLOR = '#c4b5fd';
     // Magic Sanctuary: purple sky every 3 minutes, trees shield the land for 50 seconds
     const SANCT_PERIOD = 180, SANCT_DURATION = 50, SANCT_RADIUS_COLS = 5;
+    function getMaxTrees() {
+      const rc = getRoomCounts(true);
+      if (rc.hospital >= 3 && rc.nursery >= 3) return 2;
+      if (rc.hospital >= 3 || rc.nursery >= 3) return 1;
+      return 0;
+    }
     function treeScale() { return Math.max(0.75, Math.min(1.15, layout.tileW / 34)); }
     function treeValidCol(col, ignoreTree) {
       if (col < 0 || col >= COLS) return 'Out of bounds';
@@ -1334,8 +1340,17 @@
       return { id: Math.random(), x: col + 0.5, cd: TREE_INTERVAL, sprout: 0, sproutDur: TREE_SPROUT_DUR, sparkTimer: 0 };
     }
     function placeTreeAt(col, x, y) {
-      if (!state.treeUnlocked) { addPopup('🌳 Build 3 hospitals or 3 nurseries first', x, y, '#fca5a5'); return; }
-      if (state.trees.length >= MAX_TREES) { addPopup('Max 2 trees! Drag one to move it', x, y, '#fca5a5'); return; }
+      const maxTrees = getMaxTrees();
+      if (!state.treeUnlocked || maxTrees === 0) { addPopup('🌳 Build 3 hospitals or 3 nurseries first', x, y, '#fca5a5'); return; }
+      if (state.trees.length >= maxTrees) {
+        addPopup(
+          maxTrees === 1
+            ? 'Max 1 tree with only one set of 3! Build 3 hospitals AND 3 nurseries for 2'
+            : 'Max 2 trees! Drag one to move it',
+          x, y, '#fca5a5'
+        );
+        return;
+      }
       const bad = treeValidCol(col, null);
       if (bad) { addPopup(bad, x, y, '#fca5a5'); return; }
       if (state.food < TREE_COST.food || state.dirt < TREE_COST.dirt) { addPopup(`Need ${TREE_COST.food}🌾 & ${TREE_COST.dirt}🧱!`, x, y, '#fca5a5'); return; }
@@ -1471,12 +1486,17 @@
     }
     function updateTrees(dt) {
       const rc = getRoomCounts(true);
-      if (!state.treeUnlocked && (rc.hospital >= 3 || rc.nursery >= 3)) {
+      const maxTrees = getMaxTrees();
+      if (!state.treeUnlocked && maxTrees >= 1) {
         state.treeUnlocked = true;
-        const placed = autoPlaceFirstTree();
+        const placed = state.trees.length === 0 ? autoPlaceFirstTree() : false;
         toast(placed
-          ? '🌳 A Magical Tree has grown on the surface! Every 12s it zaps one predator in range. Drag it to move it, or plant a 2nd one with the 🌳 Tree tool (T).'
-          : '🌳 Magical Trees unlocked! Pick the 🌳 Tree tool (T) and click open ground.', 9000);
+          ? '🌳 A Magical Tree has grown on the surface (max 1 until you have BOTH 3 hospitals and 3 nurseries)! Every 12s it zaps one predator in range.'
+          : '🌳 Magical Tree unlocked! Pick the 🌳 Tree tool (T) and click open ground.', 9000);
+      }
+      if (maxTrees === 2 && !state.twoTreesAnnounced) {
+        state.twoTreesAnnounced = true;
+        toast('🌳 Both 3 hospitals and 3 nurseries built! You can now have up to 2 Magical Trees (use 🌳 Tree tool T).', 7000);
       }
       if (!state.trees.length) return;
       state.trees.forEach(t => {
@@ -1613,7 +1633,7 @@
         drawMagicTree(x, base, sf, charge, dragging ? 0.8 : 1, tree.id, tree.sprout ?? 1);
       });
       // placement ghost
-      if (state.tool === 'tree' && state.treeUnlocked && state.trees.length < MAX_TREES && state.hoverPos && state.hoverPos.y < layout.surfaceHeight + 12) {
+      if (state.tool === 'tree' && state.treeUnlocked && state.trees.length < getMaxTrees() && state.hoverPos && state.hoverPos.y < layout.surfaceHeight + 12) {
         const col = Math.floor((state.hoverPos.x - layout.gridLeft) / layout.tileW);
         if (col >= 0 && col < COLS) {
           const ok = !treeValidCol(col, null);
@@ -1631,7 +1651,7 @@
       const rf = Math.floor(TREE_COST.food / 2), rd = Math.floor(TREE_COST.dirt / 2);
       const cd = tree.cd === undefined ? 0 : tree.cd;
       menu.innerHTML = `<div class="rm-title">🌳 Magical Tree</div>
-        <div class="rm-sub">Zaps one predator every ${TREE_INTERVAL}s within about ${TREE_RANGE_COLS} columns and scares it off. ${cd > 0 ? `Recharging: ${Math.ceil(cd)}s.` : 'Charged: waiting for a predator in range.'} Drag it to move it. Trees: ${state.trees.length}/${MAX_TREES}.</div>
+        <div class="rm-sub">Zaps one predator every ${TREE_INTERVAL}s within about ${TREE_RANGE_COLS} columns and scares it off. ${cd > 0 ? `Recharging: ${Math.ceil(cd)}s.` : 'Charged: waiting for a predator in range.'} Drag it to move it. Trees: ${state.trees.length}/${getMaxTrees()}.</div>
         <button type="button" class="rm-cancel" id="rm-remove">🗑️ Remove tree (+${rf}🌾 +${rd}🧱)</button>
         <button type="button" class="rm-cancel" id="rm-cancel">Close</button>`;
       menu.classList.add('show');
@@ -3120,7 +3140,7 @@
       const treeBtn = document.getElementById('btn-tree');
       if (treeBtn) {
         treeBtn.classList.toggle('hidden', !state.treeUnlocked);
-        const label = `🌳 Tree ${(state.trees || []).length}/${MAX_TREES} (${TREE_COST.food}🌾) `;
+        const label = `🌳 Tree ${(state.trees || []).length}/${getMaxTrees()} (${TREE_COST.food}🌾) `;
         if (treeBtn.dataset.label !== label) {
           treeBtn.dataset.label = label;
           treeBtn.innerHTML = `${label}<span class="kh">T</span>`;
