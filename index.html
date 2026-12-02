@@ -1321,7 +1321,7 @@
     const TREE_RANGE_COLS = 5;     // reach, in burrow columns
     const TREE_COLOR = '#c4b5fd';
     // Magic Sanctuary: purple sky every 3 minutes, trees shield the land for 50 seconds
-    const SANCT_PERIOD = 180, SANCT_DURATION = 50, SANCT_RADIUS_COLS = 8;
+    const SANCT_PERIOD = 180, SANCT_DURATION = 50, SANCT_RADIUS_COLS = 5;
     function treeScale() { return Math.max(0.75, Math.min(1.15, layout.tileW / 34)); }
     function treeValidCol(col, ignoreTree) {
       if (col < 0 || col >= COLS) return 'Out of bounds';
